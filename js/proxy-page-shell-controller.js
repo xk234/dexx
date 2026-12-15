@@ -46,7 +46,7 @@
         if (found) {
           window.__n3xnProxyControllerRetrying = false;
           const script = document.createElement("script");
-          script.src = new URL("/js/proxy-page-shell-controller.js?v=dexx-eruda-runtime-3", location.origin).href;
+          script.src = new URL("/js/proxy-page-shell-controller.js?v=dexx-eruda-runtime-4", location.origin).href;
           script.dataset.n3xnProxyControllerRetry = "1";
           (document.head || document.documentElement).appendChild(script);
         } else if (++attempts < 60) {
@@ -255,7 +255,7 @@
     targetMeta.content = currentTargetUrl || document.documentElement.dataset.n3xnTargetUrl || targetDoc.location?.href || "";
     if (!targetMeta.isConnected) (targetDoc.head || targetDoc.documentElement).appendChild(targetMeta);
     if (currentTargetUrl) targetDoc.documentElement.dataset.n3xnTargetUrl = currentTargetUrl;
-    loadFrameScript(targetDoc,"/xk/runtime/dexx-settings.js?v=4.9.39","data-n3xn-dexx-settings")
+    loadFrameScript(targetDoc,"/xk/runtime/dexx-settings.js?v=4.9.40","data-n3xn-dexx-settings",{"data-n3xn-asset-base":location.origin+"/"})
       .then(()=>loadFrameScript(targetDoc,"/js/penguin-eruda.js?v=4.9.39","data-n3xn-runtime-devtools",{
         "data-n3xn-asset-base":location.origin+"/"
       }))
