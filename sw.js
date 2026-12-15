@@ -1896,7 +1896,12 @@ self.addEventListener("fetch", (event) => {
   // The advanced Eruda / DexX settings runtime is local-first. Its modules are
   // prewarmed into SHELL during install and served cache-first so popouts keep
   // their debugger and editor tools when offline.
-  if (url.origin === self.location.origin && url.pathname.startsWith("/xk/runtime/")) {
+  const dexxLocalRuntimeAsset =
+    url.pathname.startsWith("/xk/runtime/") ||
+    url.pathname.startsWith("/eruda/") ||
+    ["/js/penguin-eruda.js", "/js/eruda-controls.js", "/js/proxy-page-shell-controller.js",
+     "/dexx/popout.html", "/dexx/popout.css"].includes(url.pathname);
+  if (url.origin === self.location.origin && dexxLocalRuntimeAsset) {
     event.respondWith((async () => {
       const cache = await caches.open(SHELL);
       const key = new URL(url.pathname, self.location.origin).href;
@@ -1907,7 +1912,7 @@ self.addEventListener("fetch", (event) => {
         if (response.ok) await cache.put(key, response.clone());
         return response;
       } catch (error) {
-        return new Response("DexX runtime module unavailable offline: " + url.pathname, {
+        return new Response("DexX local runtime asset unavailable offline: " + url.pathname, {
           status: 503,
           headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Offline-Miss": "1" }
         });
