@@ -22,6 +22,17 @@
           if(doc&&!seen.has(doc)){seen.add(doc);const found=findProxyPage(doc,depth+1,seen);if(found)return found;}
         } catch(_) {}
       }
+      // The Cloaked popout loads the Scramjet route directly in this iframe.
+      // Unlike the older nested-shell layout, that route does not necessarily
+      // create a second iframe named #n3xn-proxy-page. Use the live cloak layer
+      // itself as the inspected document when it is ready.
+      if(depth===0) {
+        const cloak=root.getElementById("n3xn-cloak-layer");
+        try {
+          const doc=cloak?.contentDocument;
+          if(cloak&&doc?.documentElement&&doc.defaultView)return cloak;
+        } catch(_) {}
+      }
     } catch(_) {}
     return null;
   }
@@ -35,14 +46,14 @@
         if (found) {
           window.__n3xnProxyControllerRetrying = false;
           const script = document.createElement("script");
-          script.src = new URL("/js/proxy-page-shell-controller.js?v=dexx-eruda-runtime-1", location.origin).href;
+          script.src = new URL("/js/proxy-page-shell-controller.js?v=dexx-eruda-runtime-2", location.origin).href;
           script.dataset.n3xnProxyControllerRetry = "1";
           (document.head || document.documentElement).appendChild(script);
         } else if (++attempts < 60) {
           setTimeout(retry, 150);
         } else {
           window.__n3xnProxyControllerRetrying = false;
-          console.warn("[n3xn proxy shell] Proxy page did not become accessible; controller retry stopped.");
+          console.warn("[n3xn proxy shell] Neither #n3xn-proxy-page nor a ready #n3xn-cloak-layer was accessible; controller retry stopped.");
         }
       };
       setTimeout(retry, 120);
