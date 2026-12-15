@@ -6395,27 +6395,44 @@ var _8qvyq3 = class {
     }
   }
   async init() {
+    if (this.ready) return;
     if (this.transport)
       _2atodz.transport = this.transport;
     _2atodz.set_websocket(this.wisp);
-    this.session = new _2atodz.HTTPSession({
-      proxy: this.proxy
-    });
+
+    // The WASM runtime initializes asynchronously when this module is loaded.
+    // Do not construct HTTPSession before it is ready: its constructor calls
+    // native curl exports and otherwise throws "wasm not loaded yet".
+    if (!_2atodz.ready) {
+      await new Promise((resolve, reject) => {
+        let settled = false;
+        const finish = (error) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          _2atodz.events.removeEventListener("_2atodz_load", onLoad);
+          _2atodz.events.removeEventListener("_2atodz_abort", onAbort);
+          if (error) reject(error);
+          else resolve();
+        };
+        const onLoad = () => finish();
+        const onAbort = (event) => finish(event.detail instanceof Error
+          ? event.detail
+          : new Error(String(event.detail || "Wisp transport WASM initialization failed")));
+        const timer = setTimeout(() => finish(new Error("Timed out waiting for the Wisp transport WASM runtime")), 20000);
+        _2atodz.events.addEventListener("_2atodz_load", onLoad, { once: true });
+        _2atodz.events.addEventListener("_2atodz_abort", onAbort, { once: true });
+        // Close the race where WASM finishes between the first check and
+        // listener registration.
+        if (_2atodz.ready) finish();
+      });
+    }
+
+    this.session = new _2atodz.HTTPSession({ proxy: this.proxy });
     if (this.connections)
       this.session.set_connections(...this.connections);
-    this.ready = _2atodz.ready;
-    if (this.ready) {
-      (()=>{})("running _2atodz.js v" + _2atodz.version.lib);
-      return;
-    }
-    ;
-    await new Promise((resolve, reject) => {
-      _2atodz.onload = () => {
-        (()=>{})("loaded _2atodz.js v" + _2atodz.version.lib);
-        this.ready = true;
-        resolve(null);
-      };
-    });
+    this.ready = true;
+    (()=>{})("loaded _2atodz.js v" + _2atodz.version.lib);
   }
   ready = false;
   async meta() {
