@@ -7,16 +7,12 @@
 <link rel="manifest" href="/dexx/manifest.webmanifest">
 <title>Dexx Cloaked</title>
 <link id="n3xn-proxy-icon" rel="icon" href="/dexx/icons/dexx-icon.svg">
-<link rel="stylesheet" href="/dexx/popout.css?v=dexx-popout-14">
+<link rel="stylesheet" href="/dexx/popout.css?v=dexx-popout-15">
 <script src="/dexx/register-sw.js" defer></script>
 </head>
 <body>
 <header class="dexx-popout-titlebar"><span class="dexx-popout-brand"><b>D</b> DexX <small>BROWSER</small></span><span class="dexx-popout-title" id="dexx-popout-title">Cloaked window</span></header>
 <script>new MutationObserver(()=>{const node=document.getElementById("dexx-popout-title");if(node)node.textContent=document.title||"Cloaked window";}).observe(document.querySelector("title"),{childList:true,subtree:true,characterData:true});</script>
-<button id="site-settings-toggle" type="button" aria-label="Open Site Settings" title="Global / This Window settings" aria-haspopup="true" aria-expanded="false" aria-controls="site-settings-menu" hidden>D</button>
-<button id="dexx-floating-button" class="dexx-floating-button dock-bottom-right" type="button" aria-label="Open Site Settings" title="Site Settings · This page only">D</button>
-<section id="site-settings-menu" class="site-settings-menu" aria-label="Settings for this page" hidden><div class="site-settings-head"><strong id="site-settings-title">Site Settings</strong><span>THIS WINDOW ONLY</span></div></section>
-<div id="dexx-window-hud" class="dexx-window-hud" hidden></div>
 <iframe id="n3xn-cloak-layer" title="Dexx cloaked content layer" src="about:blank" referrerpolicy="no-referrer" loading="eager" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen; microphone; camera; display-capture" allowfullscreen></iframe>
 <script>
 (async function () {
@@ -27,31 +23,7 @@
   const pinId = params.get("pinId") || String(config.pinId || "");
   const layer = document.getElementById("n3xn-cloak-layer");
   const icon = document.getElementById("n3xn-proxy-icon");
-  // Pop-out chrome owns its settings UI independently of the proxied page's
-  // load state. The outer iframe is the controlled frame; the page controller
-  // can later attach its title/favicon and devtools bridges to the inner page.
-  let popoutTab = { url: location.href, realUrl: location.href, title: document.title || "Dexx Cloaked", frame: { frame: layer }, windowSettings: null, localUrl: false, shellManaged: true };
-  let popoutControls = null;
-  const popoutControlsReady = import("/dexx/window-controls.js?v=dexx-window-controls-17").then(({ initWindowControls }) => {
-    popoutControls = initWindowControls({
-      getActiveTab: () => popoutTab,
-      onChange: () => {},
-      actions: {
-        toggleSettings: () => document.getElementById("dexx-floating-button")?.click(),
-        toggleF5: () => popoutControls?.setSetting("extraInfo", !popoutControls.getSettings(popoutTab).extraInfo, "window"),
-        reload: () => { try { layer.contentWindow.location.reload(); } catch (_) {} }
-      }
-    });
-    popoutTab.windowSettings = popoutControls.forUrl(popoutTab.url);
-    popoutControls.apply(popoutTab);
-    window.__N3XN_DEXX_WINDOW_CONTROLS = popoutControls;
-    window.__N3XN_DEXX_SHELL_TAB = popoutTab;
-    window.__N3XN_DEXX_CONTROLS_READY = true;
-    return popoutControls;
-  }).catch(error => {
-    console.warn("[Dexx Cloaked] Pop-out settings initialization failed:", error);
-    return null;
-  });
+  // Pop-out settings now live inside the upgraded Eruda DexX tool.
   const pin = (() => {
     try { return (JSON.parse(localStorage.getItem("n3xn_dexx_quick_pins_v1") || "[]") || []).find(item => item && item.id === pinId) || null; }
     catch (_) { return null; }
@@ -67,9 +39,6 @@
     if (!encoded) throw new Error("No encoded destination was supplied.");
     const { decodePopoutTarget } = await import("/js/offline-proxy.js?v=popout-shuffle-1");
     const target = new URL(await decodePopoutTarget(encoded));
-    await popoutControlsReady;
-    popoutTab.url = target.href; popoutTab.realUrl = target.href; popoutTab.title = pin?.title || target.hostname || "Dexx Cloaked";
-    if (popoutControls) { popoutTab.windowSettings = popoutControls.forUrl(target.href); popoutControls.apply(popoutTab); }
     if (!["http:", "https:", "data:"].includes(target.protocol)) throw new Error("Unsupported destination scheme: " + target.protocol);
     document.documentElement.dataset.n3xnTargetUrl = target.href;
     document.documentElement.dataset.n3xnPinId = pinId;
@@ -112,15 +81,8 @@
     document.body.append(message);
     console.warn("[Dexx Cloaked] Invalid destination:", error);
   }
-  // The controls module owns the D button after initialization. This temporary
-  // fallback keeps settings reachable for non-proxied data: documents.
-  document.getElementById("dexx-floating-button")?.addEventListener("click", () => {
-    if (window.__N3XN_DEXX_CONTROLS_READY) return;
-    const menu = document.getElementById("site-settings-menu");
-    if (menu) { menu.hidden = !menu.hidden; menu.classList.toggle("floating-open", !menu.hidden); }
-  });
 })();
 </script>
-<script src="/js/proxy-page-shell-controller.js?v=dexx-popout-controls-28" data-n3xn-proxy-shell-controller="1"></script>
+<script src="/js/proxy-page-shell-controller.js?v=dexx-eruda-runtime-1" data-n3xn-proxy-shell-controller="1"></script>
 </body>
 </html>
