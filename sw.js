@@ -1593,12 +1593,12 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isDocumentRequest =
     tags += '<script src="' + cloakUrl + '" data-n3xn-proxy-cloak="1" data-n3xn-proxy-url="' + proxyRouteAttr + '" data-n3xn-target-url="' + targetUrlAttr + '"' + (forceDexxCloak ? ' data-n3xn-proxy-force="1"' : "") + nonceAttr + '></script>\n';
     // Every proxied HTML document gets the complete Eruda + DexX runtime.
     // Inject in dependency order; each component is idempotent.
-    const settingsUrl = new URL("/xk/runtime/dexx-settings.js", self.location.origin).href;
-    const erudaUrl = new URL("/js/penguin-eruda.js", self.location.origin).href;
-    const controlsUrl = new URL("/js/eruda-controls.js", self.location.origin).href;
-    tags += '<script src="' + settingsUrl + '" data-n3xn-dexx-settings="1"' + nonceAttr + '></script>\\n';
-    tags += '<script src="' + erudaUrl + '" data-n3xn-runtime-devtools="1"' + nonceAttr + '></script>\\n';
-    tags += '<script src="' + controlsUrl + '" data-n3xn-eruda-controls="1"' + nonceAttr + '></script>\\n';
+    const settingsUrl = new URL("/xk/runtime/dexx-settings.js?v=dexx-all-inject-1", self.location.origin).href;
+    const erudaUrl = new URL("/js/penguin-eruda.js?v=dexx-all-inject-1", self.location.origin).href;
+    const controlsUrl = new URL("/js/eruda-controls.js?v=dexx-all-inject-1", self.location.origin).href;
+    tags += '<script src="' + settingsUrl + '" data-n3xn-dexx-settings="1"' + nonceAttr + '></script>\n';
+    tags += '<script src="' + erudaUrl + '" data-n3xn-runtime-devtools="1"' + nonceAttr + '></script>\n';
+    tags += '<script src="' + controlsUrl + '" data-n3xn-eruda-controls="1"' + nonceAttr + '></script>\n';
 
     const userScript = await readDexxUserScript();
     if (userScript) {
@@ -1913,7 +1913,11 @@ self.addEventListener("fetch", (event) => {
   if (url.origin === self.location.origin && dexxLocalRuntimeAsset) {
     event.respondWith((async () => {
       const cache = await caches.open(SHELL);
-      const key = new URL(url.pathname, self.location.origin).href;
+      // Keep explicit asset versions distinct; older shell cache entries
+      // remain available to old pages without poisoning newly versioned modules.
+      const keyUrl = new URL(url.pathname, self.location.origin);
+      keyUrl.search = url.search;
+      const key = keyUrl.href;
       const hit = await cache.match(key);
       if (hit) return hit;
       try {
