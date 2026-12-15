@@ -687,7 +687,7 @@ const SHELL_URLS = [
   "./xk/runtime/dexx-cursor.js",
   "./xk/runtime/dexx-edit-page.js",
   "./xk/runtime/dexx-edit-storage.js",
-  "./xk/runtime/dexx-edit-visual.js",
+  "./xk/runtime/dexx-edit-visual.js?v=4.9.41",
   "./xk/runtime/dexx-eruda-appearance.js",
   "./xk/runtime/dexx-f5-overlay.js",
   "./xk/runtime/dexx-settings.js",
