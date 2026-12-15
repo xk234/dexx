@@ -46,7 +46,7 @@
         if (found) {
           window.__n3xnProxyControllerRetrying = false;
           const script = document.createElement("script");
-          script.src = new URL("/js/proxy-page-shell-controller.js?v=dexx-eruda-runtime-2", location.origin).href;
+          script.src = new URL("/js/proxy-page-shell-controller.js?v=dexx-eruda-runtime-3", location.origin).href;
           script.dataset.n3xnProxyControllerRetry = "1";
           (document.head || document.documentElement).appendChild(script);
         } else if (++attempts < 60) {
@@ -269,8 +269,20 @@
           setTimeout(check,100);
         };
         check();
-      })).then(()=>console.info("[n3xn proxy shell] Eruda installed in the proxied page."))
-      .catch(error=>console.warn("[n3xn proxy shell] Eruda unavailable; page remains active:",error))
+      })).then(()=>new Promise((resolve,reject)=>{
+        // Do not call the integration complete until the special Eruda plugin
+        // has actually registered its custom DexX tab. Eruda itself can become
+        // ready a moment before the settings bootstrap finishes importing.
+        const started=Date.now();
+        const check=()=>{
+          const win=targetDoc.defaultView;
+          if(win?.__n3xnDexXErudaToolInstalled)return resolve();
+          if(Date.now()-started>20000)return reject(new Error("Eruda initialized, but the special DexX tab did not register within 20 seconds"));
+          setTimeout(check,100);
+        };
+        check();
+      })).then(()=>console.info("[n3xn proxy shell] Special Eruda and its DexX tab are ready."))
+      .catch(error=>console.warn("[n3xn proxy shell] Eruda/DexX tools unavailable; page remains active:",error))
       .finally(()=>{devtoolsLoading=false;});
   };
   page.addEventListener("load",()=>setTimeout(loadDevtools,80));
