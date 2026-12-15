@@ -19,7 +19,8 @@ export function mountDexXSettings(root,bridge={}) {
   if(root.querySelector?.("[data-dexx-settings-app]"))return root.__dexxSettingsInstance||null;
   const doc=root.ownerDocument||document,win=doc.defaultView||window;
   const app=doc.createElement("main");app.id="app";app.className="dexx-settings-app";app.dataset.dexxSettingsApp="1";app.setAttribute("aria-label","DexX window settings");
-  const style=doc.createElement("link");style.rel="stylesheet";style.href="/xk/runtime/dexx-settings/app.css";
+  const style=doc.createElement("style");style.dataset.dexxSettingsStyles="1";style.textContent=String(bridge.stylesheet||"");
+  if(!style.textContent)throw new Error("DexX settings stylesheet was not supplied by the trusted runtime host.");
   const header=doc.createElement("header");header.className="top";
   const brand=doc.createElement("div"),strong=doc.createElement("strong"),small=doc.createElement("small");
   strong.textContent="DEXX WINDOW SETTINGS";small.textContent="GLOBAL DEFAULTS / THIS WINDOW";brand.append(strong,small);
