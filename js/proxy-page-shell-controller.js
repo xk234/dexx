@@ -256,7 +256,7 @@
     if (!targetMeta.isConnected) (targetDoc.head || targetDoc.documentElement).appendChild(targetMeta);
     if (currentTargetUrl) targetDoc.documentElement.dataset.n3xnTargetUrl = currentTargetUrl;
     loadFrameScript(targetDoc,"/xk/runtime/dexx-settings.js?v=4.9.40","data-n3xn-dexx-settings",{"data-n3xn-asset-base":location.origin+"/"})
-      .then(()=>loadFrameScript(targetDoc,"/js/penguin-eruda.js?v=4.9.39","data-n3xn-runtime-devtools",{
+      .then(()=>loadFrameScript(targetDoc,"/js/penguin-eruda.js?v=4.9.40","data-n3xn-runtime-devtools",{
         "data-n3xn-asset-base":location.origin+"/"
       }))
       .then(()=>loadFrameScript(targetDoc,"/js/eruda-controls.js?v=dexx-eruda-controls-2","data-n3xn-eruda-controls"))
