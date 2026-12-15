@@ -6,6 +6,12 @@
   const TARGET_ORIGIN = (() => { try { return new URL(TARGET).origin; } catch (_) { return location.origin; } })();
   const DISPLAY_TARGET = (() => { try { const url=new URL(TARGET);url.username="";url.password="";for(const key of [...url.searchParams.keys()])if(/token|auth|signature|secret|api.?key|code/i.test(key))url.searchParams.set(key,"[redacted]");return url.href; } catch (_) { return String(TARGET).slice(0,500); } })();
   const NATIVE_USER_AGENT = navigator.userAgent;
+  const SETTINGS_BOOT_SCRIPT = document.currentScript || document.querySelector('script[data-n3xn-dexx-settings]');
+  const ASSET_BASE = (() => {
+    const value = SETTINGS_BOOT_SCRIPT?.dataset?.n3xnAssetBase || window.__N3XN_ASSET_BASE__ || location.origin + "/";
+    try { return new URL(value, location.href).href.replace(/\/?$/, "/"); } catch (_) { return location.origin + "/"; }
+  })();
+  const assetUrl = (path) => new URL(String(path).replace(/^\//, ""), ASSET_BASE).href;
   const NATIVE_LANGUAGE = navigator.language || "en-US";
   const DEVICE_PROFILES = {
     laptop:["Win32","Google Inc.",0,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36"],
@@ -35,11 +41,11 @@
   let f5Overlay=null,cursorController=null,webRtcController=null,f5Anchor=null,f5AnchorTimer=0,f5AnchorRaf=0,f5Hover=false,erudaShadowObserver=null,observedErudaShadow=null;
   const openDexXTab=()=>{try{window.eruda?.show?.("DexX")}catch(_){try{window.eruda?.show?.()}catch(__){}}};
 
-  import("/xk/runtime/dexx-f5-overlay.js?v=4.9.38").then(({createF5Overlay})=>{
+  import(assetUrl("xk/runtime/dexx-f5-overlay.js?v=4.9.38")).then(({createF5Overlay})=>{
     f5Overlay=createF5Overlay({win:window,doc:document,node:f5,target:DISPLAY_TARGET});
     f5Overlay.apply(activeSettings);
   }).catch(error=>console.warn("[DexX F5] Overlay module failed:",error));
-  import("/xk/runtime/dexx-cursor.js?v=4.9.19").then(({createDexXCursor})=>{
+  import(assetUrl("xk/runtime/dexx-cursor.js?v=4.9.19")).then(({createDexXCursor})=>{
     cursorController=createDexXCursor({win:window,doc:document});
     cursorController.apply(activeSettings.cursor||{});
   }).catch(error=>console.warn("[DexX Cursor] Cursor module failed:",error));
@@ -95,10 +101,10 @@
   }
   const identityObserver=new MutationObserver(()=>{const identity=window.__DEXX_IDENTITY_OVERRIDE__||{};const override=activeSettings.titleOverride||identity.title||"";if(override&&document.title!==override&&document.title!==lastAppliedTitle)lastPageTitle=document.title;applyIdentity(activeSettings);if(activeSettings.extraInfo&&!activeSettings.fps)renderF5(activeSettings)});
   identityObserver.observe(document.head||document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["href","rel"]});
-  import("/xk/runtime/dexx-webrtc.js?v=4.9.19").then(({installDexXWebRTC})=>{webRtcController=installDexXWebRTC({win:window,doc:document,targetOrigin:TARGET_ORIGIN});webRtcController.apply(activeSettings.webrtc||"ask")}).catch(error=>console.warn("[DexX WebRTC] Policy module failed:",error));
+  import(assetUrl("xk/runtime/dexx-webrtc.js?v=4.9.19")).then(({installDexXWebRTC})=>{webRtcController=installDexXWebRTC({win:window,doc:document,targetOrigin:TARGET_ORIGIN});webRtcController.apply(activeSettings.webrtc||"ask")}).catch(error=>console.warn("[DexX WebRTC] Policy module failed:",error));
   function applyWebRTC(mode){webRtcController?.apply(mode||"ask")}
   const appInstances=new Set();
-  const SETTINGS_APP_URL="/xk/runtime/dexx-settings/app.js?v=4.9.37";
+  const SETTINGS_APP_URL=assetUrl("xk/runtime/dexx-settings/app.js?v=4.9.40");
   const settingsModulePromise=import(SETTINGS_APP_URL);
   // Resolve CSS from the trusted DexX shell and inline it in the ShadowRoot.
   // This avoids Scramjet/base-tag rewriting the stylesheet URL as a target URL.
