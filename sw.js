@@ -1568,7 +1568,7 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isDocumentRequest =
       out = out.replace(/<script\b(?![^>]*data-n3xn-)[^>]*>[\s\S]*?<\/script\s*>/gi, "");
       out = out.replace(/<script\b(?![^>]*data-n3xn-)[^>]*\/?\s*>/gi, "");
     }
-    out = out.replace(/<script\b(?=[^>]*\bdata-n3xn-(?:runtime-agent|proxy-cloak|userscript)=["']1["'])[^>]*>[\s\S]*?<\/script>/gi, "");
+    out = out.replace(/<script\b(?=[^>]*\bdata-n3xn-(?:runtime-agent|proxy-cloak|userscript|runtime-devtools|dexx-settings|eruda-controls)=["']1["'])[^>]*>[\s\S]*?<\/script>/gi, "");
     // The cloak replaces the original top-level document with a lightweight
     // shell. DevTools must NOT be injected here: the shell controller loads
     // Eruda asynchronously after the inner page frame starts.
@@ -1591,6 +1591,15 @@ function injectN3xnRuntimeIntoDexxHtml(response, requestUrl, isDocumentRequest =
     tags += '<script src="' + agentUrl + '" data-n3xn-runtime-agent="1" data-runtime-id="' + encodeURIComponent(runtimeId) + '"' + nonceAttr + '></script>\n';
     const forceDexxCloak = (() => { try { return new URL(String(requestUrl || ""), self.location.origin).pathname.toLowerCase().startsWith("/dexx/"); } catch (_) { return false; } })();
     tags += '<script src="' + cloakUrl + '" data-n3xn-proxy-cloak="1" data-n3xn-proxy-url="' + proxyRouteAttr + '" data-n3xn-target-url="' + targetUrlAttr + '"' + (forceDexxCloak ? ' data-n3xn-proxy-force="1"' : "") + nonceAttr + '></script>\n';
+    // Every proxied HTML document gets the complete Eruda + DexX runtime.
+    // Inject in dependency order; each component is idempotent.
+    const settingsUrl = new URL("/xk/runtime/dexx-settings.js", self.location.origin).href;
+    const erudaUrl = new URL("/js/penguin-eruda.js", self.location.origin).href;
+    const controlsUrl = new URL("/js/eruda-controls.js", self.location.origin).href;
+    tags += '<script src="' + settingsUrl + '" data-n3xn-dexx-settings="1"' + nonceAttr + '></script>\\n';
+    tags += '<script src="' + erudaUrl + '" data-n3xn-runtime-devtools="1"' + nonceAttr + '></script>\\n';
+    tags += '<script src="' + controlsUrl + '" data-n3xn-eruda-controls="1"' + nonceAttr + '></script>\\n';
+
     const userScript = await readDexxUserScript();
     if (userScript) {
       const target = dexxTargetUrlFromRoute(requestUrl) || requestUrl;
