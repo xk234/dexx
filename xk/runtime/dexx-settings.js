@@ -100,6 +100,20 @@
   const appInstances=new Set();
   const SETTINGS_APP_URL="/xk/runtime/dexx-settings/app.js?v=4.9.37";
   const settingsModulePromise=import(SETTINGS_APP_URL);
+  // Resolve CSS from the trusted DexX shell and inline it in the ShadowRoot.
+  // This avoids Scramjet/base-tag rewriting the stylesheet URL as a target URL.
+  const settingsAssetWindow=(()=>{
+    try{const parent=window.parent;if(parent&&parent!==window&&parent.location?.origin&&parent.fetch)return parent}catch(_){}
+    return window;
+  })();
+  const settingsCssPromise=(()=>{
+    try{
+      const url=new URL("/xk/runtime/dexx-settings/app.css",settingsAssetWindow.location.origin).href;
+      return settingsAssetWindow.fetch.call(settingsAssetWindow,url,{cache:"force-cache",credentials:"same-origin"})
+        .then(response=>{if(!response.ok)throw new Error("Settings stylesheet HTTP "+response.status);return response.text()})
+        .then(css=>{if(!css||css.length<100)throw new Error("Settings stylesheet was empty or incomplete");return css});
+    }catch(error){return Promise.reject(error)}
+  })();
   function applySettings(s) {
     if(!s||typeof s!=="object")return;
     const origin=TARGET_ORIGIN;
@@ -132,10 +146,10 @@
     const loading=document.createElement("div");loading.textContent="Loading DexX settings…";loading.style.cssText="padding:16px;color:#cbd5e1;font:13px system-ui,sans-serif";root.appendChild(loading);
     const instance={root,dispose:null,kind};
     appInstances.add(instance);
-    settingsModulePromise.then(({mountDexXSettings})=>{
+    Promise.all([settingsModulePromise,settingsCssPromise]).then(([{mountDexXSettings},stylesheet])=>{
       if(!appInstances.has(instance))return;
       loading.remove();
-      const mounted=mountDexXSettings(root,{target:DISPLAY_TARGET,hideClose:kind==="eruda",post:data=>handleAppAction(data,root)});
+      const mounted=mountDexXSettings(root,{target:DISPLAY_TARGET,hideClose:kind==="eruda",stylesheet,post:data=>handleAppAction(data,root)});
       instance.dispose=()=>{try{mounted?.dispose?.()}catch(_){}appInstances.delete(instance)};
       if(!mounted){const error=document.createElement("pre");error.textContent="DexX settings module did not mount.";root.appendChild(error)}
     }).catch(error=>{
