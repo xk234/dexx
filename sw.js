@@ -680,6 +680,7 @@ const SHELL_URLS = [
   "./js/eruda.js",
   "./js/eruda-controls.js",
   "./js/penguin-eruda.js",
+  "./js/runtime-agent.js",
   "./js/proxy-page-shell.js",
   "./js/proxy-page-shell-controller.js",
   "./js/cloak-presets.js",
@@ -1908,7 +1909,7 @@ self.addEventListener("fetch", (event) => {
   const dexxLocalRuntimeAsset =
     url.pathname.startsWith("/xk/runtime/") ||
     url.pathname.startsWith("/eruda/") ||
-    ["/js/penguin-eruda.js", "/js/eruda-controls.js", "/js/proxy-page-shell-controller.js",
+    ["/js/penguin-eruda.js", "/js/eruda-controls.js", "/js/runtime-agent.js", "/js/proxy-page-shell-controller.js",
      "/dexx/popout.html", "/dexx/popout.css"].includes(url.pathname);
   if (url.origin === self.location.origin && dexxLocalRuntimeAsset) {
     event.respondWith((async () => {
