@@ -220,6 +220,11 @@
       const script=doc.createElement("script");
       script.src=new URL(path,location.origin).href;
       script.async=false;
+      // Carry the inspected document's nonce onto the bootstrap script. The
+      // advanced Eruda loader reuses this nonce when it executes its local
+      // classic bundle inline, avoiding a second CSP failure.
+      const nonce = doc.querySelector("script[nonce]")?.nonce || "";
+      if (nonce) script.nonce = nonce;
       script.setAttribute(marker,"1");
       Object.entries(attributes).forEach(([name,value])=>script.setAttribute(name,value));
       script.addEventListener("load",()=>{script.dataset.loaded="1";resolve();},{once:true});
