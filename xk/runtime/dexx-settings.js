@@ -114,7 +114,7 @@
   })();
   const settingsCssPromise=(()=>{
     try{
-      const url=new URL("/xk/runtime/dexx-settings/app.css?v=dexx-settings-css-1",settingsAssetWindow.location.origin).href;
+      const url=assetUrl("xk/runtime/dexx-settings/app.css?v=dexx-settings-css-2");
       return settingsAssetWindow.fetch.call(settingsAssetWindow,url,{cache:"force-cache",credentials:"same-origin"})
         .then(response=>{if(!response.ok)throw new Error("Settings stylesheet HTTP "+response.status);return response.text()})
         .then(css=>{if(!css||css.length<100)throw new Error("Settings stylesheet was empty or incomplete");return css});
