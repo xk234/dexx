@@ -415,7 +415,11 @@ function injectErudaIntoTab(tab) {
       Object.entries(attrs).forEach(([key, value]) => script.setAttribute(key, value));
       (doc.head || doc.documentElement).appendChild(script);
     };
-    add("/js/penguin-eruda.js", {
+    add("/xk/runtime/dexx-settings.js?v=4.9.40", {
+      "data-n3xn-dexx-settings": "1",
+      "data-n3xn-asset-base": location.origin + "/"
+    });
+    add("/js/penguin-eruda.js?v=4.9.40", {
       "data-n3xn-runtime-devtools": "1",
       "data-n3xn-asset-base": location.origin + "/"
     });
