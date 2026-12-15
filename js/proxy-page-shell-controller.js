@@ -35,7 +35,7 @@
         if (found) {
           window.__n3xnProxyControllerRetrying = false;
           const script = document.createElement("script");
-          script.src = new URL("/js/proxy-page-shell-controller.js?v=dexx-popout-controls-28", location.origin).href;
+          script.src = new URL("/js/proxy-page-shell-controller.js?v=dexx-eruda-runtime-1", location.origin).href;
           script.dataset.n3xnProxyControllerRetry = "1";
           (document.head || document.documentElement).appendChild(script);
         } else if (++attempts < 60) {
@@ -55,10 +55,9 @@
 
   // Mount the same per-site controls used by the Dexx browser directly in
   // this shell. The proxied document stays loaded underneath the panel.
-  let windowControls = null;
-  let shellTab = null;
-  const settingsButton = document.getElementById("dexx-floating-button");
-  const hud = document.getElementById("dexx-window-hud");
+  // The outer shell only mirrors page identity. Window settings now live in
+  // the upgraded Eruda DexX tool inside the inspected document.
+  let currentTargetUrl = document.documentElement.dataset.n3xnTargetUrl || "";
   function readIdentityOverrides() {
     try { return JSON.parse(localStorage.getItem("n3xn_dexx_identity_overrides_v1") || "{}") || {}; }
     catch (_) { return {}; }
@@ -73,12 +72,20 @@
     if (!isAboutBlankHost) return;
     try { window.parent.postMessage({type:"n3xn-aboutblank-cloak",title:document.title,iconUrl:icon.href},"*"); } catch (_) {}
   }
+  function readWindowOverrides() {
+    try {
+      const host = new URL(currentTargetUrl || location.href).hostname.toLowerCase();
+      const global = JSON.parse(localStorage.getItem("n3xn_dexx_window_defaults_v1") || "{}") || {};
+      const sites = JSON.parse(localStorage.getItem("n3xn_dexx_site_window_settings_v1") || "{}") || {};
+      return { ...global, ...(sites[host] || {}) };
+    } catch (_) { return {}; }
+  }
   function applyIdentity(realTitle, realIcon) {
     const identity = readIdentityOverrides();
-    const prefs = shellTab && windowControls?.getSettings(shellTab);
-    document.title = activePin?.title || prefs?.titleOverride || identity.title || realTitle || "n3xn";
+    const prefs = readWindowOverrides();
+    document.title = activePin?.title || prefs.titleOverride || identity.title || realTitle || "n3xn";
     if (activePin?.favicon && (/^https?:/i.test(activePin.favicon)||activePin.favicon.startsWith("data:image/"))) icon.href = activePin.favicon;
-    else if (prefs?.faviconOverride && (/^https?:/i.test(prefs.faviconOverride)||prefs.faviconOverride.startsWith("data:image/"))) icon.href = prefs.faviconOverride;
+    else if (prefs.faviconOverride && (/^https?:/i.test(prefs.faviconOverride)||prefs.faviconOverride.startsWith("data:image/"))) icon.href = prefs.faviconOverride;
     else if (identity.favicon) icon.href = identity.favicon;
     else if (realIcon) icon.href = realIcon;
     publishAboutBlankIdentity();
@@ -97,56 +104,9 @@
       doc.documentElement.dataset.n3xnPinScriptId = activePin.id;
     } catch (_) {}
   }
-  const syncShellTab = (url, title) => {
-    if (!shellTab) return;
-    let changed = false;
-    if (url && url !== shellTab.url) {
-      const previousHost = (() => { try { return new URL(shellTab.url).hostname; } catch (_) { return ""; } })();
-      const nextHost = (() => { try { return new URL(url).hostname; } catch (_) { return ""; } })();
-      shellTab.url = url;
-      shellTab.realUrl = url;
-      if (previousHost !== nextHost && windowControls?.forUrl) shellTab.windowSettings = windowControls.forUrl(url);
-      changed = true;
-    }
-    if (title && title !== shellTab.title) { shellTab.title = title; changed = true; }
-    if (changed) {
-      windowControls?.apply(shellTab);
-      windowControls?.refresh();
-    }
-  };
-  import("/dexx/window-controls.js?v=dexx-window-controls-17").then(({ initWindowControls }) => {
-    if (window.__N3XN_DEXX_WINDOW_CONTROLS && window.__N3XN_DEXX_SHELL_TAB) {
-      windowControls = window.__N3XN_DEXX_WINDOW_CONTROLS;
-      shellTab = window.__N3XN_DEXX_SHELL_TAB;
-    } else {
-    shellTab = {
-      url: document.documentElement.dataset.n3xnTargetUrl || currentTargetUrl || location.href,
-      realUrl: document.documentElement.dataset.n3xnTargetUrl || currentTargetUrl || location.href,
-      title: document.title || "n3xn",
-      frame: { frame: page },
-      windowSettings: null,
-      localUrl: false,
-      shellManaged: true
-    };
-    windowControls = initWindowControls({ getActiveTab: () => shellTab, onChange: () => applyIdentity(page.contentDocument?.title || shellTab?.title, icon.href), actions: { toggleSettings: () => (settingsButton && !settingsButton.hidden ? settingsButton : document.getElementById("site-settings-toggle"))?.click(), toggleF5: () => windowControls?.setSetting("extraInfo", !windowControls.getSettings(shellTab).extraInfo, "window"), reload: () => { try { page.contentWindow.location.reload(); } catch (_) {} } } });
-    window.__N3XN_DEXX_CONTROLS_READY = true;
-    window.__N3XN_DEXX_WINDOW_CONTROLS = windowControls;
-    window.__N3XN_DEXX_SHELL_TAB = shellTab;
-    }
-    // Once the proxied page is available, apply per-window policies to that
-    // frame rather than only to the outer pop-out iframe.
-    if (shellTab?.frame) shellTab.frame.frame = page;
-    shellTab.windowSettings = windowControls.forUrl(shellTab.url);
-    windowControls.apply(shellTab);
-    settingsButton?.setAttribute("aria-label", "Open Site Settings");
-    settingsButton?.setAttribute("title", "Global / This Window settings");
-    page.addEventListener("load", () => {
-      syncShellTab(currentTargetUrl || shellTab.url, page.contentDocument?.title || document.title);
-    });
-  }).catch(error => console.warn("[n3xn proxy shell] Site Settings unavailable:", error));
+
 
   let observer = null;
-  let currentTargetUrl = document.documentElement.dataset.n3xnTargetUrl || "";
   let faviconFallbackAttempted = false, faviconFallbackHost = "";
 
   async function decodeProxyRoute(href) {
@@ -181,13 +141,11 @@
           if (decoded && decoded !== currentTargetUrl) {
             currentTargetUrl = decoded;
             document.documentElement.dataset.n3xnTargetUrl = decoded;
-            syncShellTab(decoded, title);
             try { window.parent.postMessage({type:"n3xn-proxy-page-chrome",title,url:decoded},"*"); } catch (_) {}
           }
         });
       } catch (_) {}
       document.documentElement.dataset.n3xnTargetUrl = currentTargetUrl || "";
-      syncShellTab(currentTargetUrl, title);
 
       let currentHost = ""; try { currentHost = new URL(currentTargetUrl).hostname; } catch (_) {}
       if (currentHost && currentHost !== faviconFallbackHost) { faviconFallbackHost = currentHost; faviconFallbackAttempted = false; }
@@ -231,16 +189,11 @@
   }
 
   window.addEventListener("message", event => {
-    if (event.source === window.parent && event.origin === location.origin && event.data?.type === "N3XN_DEXX_WINDOW_PREFS" && event.data.settings && typeof event.data.settings === "object") {
-      if (shellTab) { shellTab.windowSettings = {...event.data.settings}; windowControls?.apply(shellTab); applyIdentity(page.contentDocument?.title || shellTab.title, icon.href); }
-      return;
-    }
     if (event.source !== page.contentWindow || event.data?.type !== "n3xn-proxy-page-route") return;
     const data = event.data;
     if (data.url) currentTargetUrl = data.url;
     if (data.title || data.iconUrl) applyIdentity(data.title || document.title, data.iconUrl || icon.href);
     document.documentElement.dataset.n3xnTargetUrl = currentTargetUrl || "";
-    syncShellTab(currentTargetUrl, document.title);
     try {
       window.parent.postMessage({
         type: "n3xn-proxy-page-chrome",
@@ -281,9 +234,16 @@
     try{targetDoc=page.contentDocument;}catch(_){return;}
     if(!targetDoc?.documentElement)return;
     devtoolsLoading=true;
-    loadFrameScript(targetDoc,"/js/penguin-eruda.js","data-n3xn-runtime-devtools",{
-      "data-n3xn-asset-base":location.origin+"/"
-    }).then(()=>loadFrameScript(targetDoc,"/js/eruda-controls.js","data-n3xn-eruda-controls"))
+    const targetMeta = targetDoc.querySelector('meta[name="xk-proxy-target"]') || targetDoc.createElement("meta");
+    targetMeta.name = "xk-proxy-target";
+    targetMeta.content = currentTargetUrl || document.documentElement.dataset.n3xnTargetUrl || targetDoc.location?.href || "";
+    if (!targetMeta.isConnected) (targetDoc.head || targetDoc.documentElement).appendChild(targetMeta);
+    if (currentTargetUrl) targetDoc.documentElement.dataset.n3xnTargetUrl = currentTargetUrl;
+    loadFrameScript(targetDoc,"/xk/runtime/dexx-settings.js?v=4.9.39","data-n3xn-dexx-settings")
+      .then(()=>loadFrameScript(targetDoc,"/js/penguin-eruda.js?v=4.9.39","data-n3xn-runtime-devtools",{
+        "data-n3xn-asset-base":location.origin+"/"
+      }))
+      .then(()=>loadFrameScript(targetDoc,"/js/eruda-controls.js?v=dexx-eruda-controls-2","data-n3xn-eruda-controls"))
       .then(()=>new Promise((resolve,reject)=>{
         const started=Date.now();
         const check=()=>{
