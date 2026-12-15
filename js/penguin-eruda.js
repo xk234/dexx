@@ -180,6 +180,37 @@ const N3XN_VENDOR_BASE = (() => {
   catch (_) { return location.origin && location.origin !== "null" ? location.origin + "/" : ""; }
 })();
 
+
+
+// Shared bootstrap: every page receiving this Eruda loader gets the original
+// DexX settings tool too. Keep all module/CSS URLs on the trusted DexX origin.
+function ensureDexXSettingsBootstrap(doc, win) {
+  if (win.__DEXX_FETCHPROXY_SETTINGS__?.mountInto) return Promise.resolve(true);
+  if (win.__n3xnDexXSettingsBootstrapPromise) return win.__n3xnDexXSettingsBootstrapPromise;
+  win.__N3XN_ASSET_BASE__ = N3XN_VENDOR_BASE;
+  win.__n3xnDexXSettingsBootstrapPromise = new Promise((resolve, reject) => {
+    const marker = "data-n3xn-dexx-settings";
+    doc.querySelector("script[" + marker + "]")?.remove();
+    const script = doc.createElement("script");
+    script.src = new URL("xk/runtime/dexx-settings.js?v=4.9.40", N3XN_VENDOR_BASE).href;
+    script.async = false;
+    script.setAttribute(marker, "1");
+    script.setAttribute("data-n3xn-asset-base", N3XN_VENDOR_BASE);
+    const nonce = doc.querySelector("script[nonce]")?.nonce || "";
+    if (nonce) script.nonce = nonce;
+    script.addEventListener("load", () => {
+      if (win.__DEXX_FETCHPROXY_SETTINGS__?.mountInto) resolve(true);
+      else reject(new Error("DexX settings bootstrap loaded without exposing mountInto()."));
+    }, { once: true });
+    script.addEventListener("error", () => reject(new Error("Could not load DexX settings bootstrap: " + script.src)), { once: true });
+    (doc.head || doc.documentElement).appendChild(script);
+  }).catch(error => {
+    win.__n3xnDexXSettingsBootstrapPromise = null;
+    win.console.warn("[DexX Eruda] Settings bootstrap unavailable:", error);
+    return false;
+  });
+  return win.__n3xnDexXSettingsBootstrapPromise;
+}
 /* Exact PenguinProxy Eruda customization port (xk234/PenguinProxy script.js). */
 function getPenguinErudaPrefs(win) {
   const defaults = { theme: "AMOLED", transparency: 0.71, displaySize: 46 };
@@ -247,7 +278,7 @@ function definePenguinMonacoTheme(win) {
 function installN3xnErudaEnhancements(win, doc) {
   if (!win || !doc || !win.eruda) return;
   if (!win.__n3xnDexXErudaAppearanceLoader) {
-    win.__n3xnDexXErudaAppearanceLoader = import("/xk/runtime/dexx-eruda-appearance.js?v=4.9.36").then(({createErudaAppearance}) => {
+    win.__n3xnDexXErudaAppearanceLoader = import(new URL("xk/runtime/dexx-eruda-appearance.js?v=4.9.36", N3XN_VENDOR_BASE).href).then(({createErudaAppearance}) => {
       const controller = createErudaAppearance(win);
       win.__n3xnDexXErudaAppearance = controller;
       let saved={};try{saved=JSON.parse(win.localStorage.getItem("n3xn_dexx_window_defaults_v1")||"{}")||{}}catch(_){}
@@ -263,7 +294,7 @@ function installN3xnErudaEnhancements(win, doc) {
   try {
     if (styleRoot && !styleRoot.querySelector("[data-n3xn-eruda-theme]")) {
       const shell = getN3xnShellWindow(win);
-      const themeUrl = new URL("/eruda/n3xn-eruda.css", shell.location.origin).href;
+      const themeUrl = new URL("eruda/n3xn-eruda.css", N3XN_VENDOR_BASE).href;
       shell.fetch.call(shell, themeUrl, { cache: "force-cache", credentials: "same-origin" })
         .then(response => { if (!response.ok) throw new Error("Theme stylesheet HTTP " + response.status); return response.text(); })
         .then(css => {
@@ -452,6 +483,7 @@ function installPenguinEruda(doc, openPanel = false) {
     }
     if (win.__penguinErudaLoading) return true;
     win.__penguinErudaLoading = true;
+    const dexXSettingsBootstrap = ensureDexXSettingsBootstrap(doc, win);
 
     const installMonacoInConsole = () => {
       if (!win.eruda || win.__penguinMonacoConsoleInstalled) return false;
@@ -956,6 +988,7 @@ function installPenguinEruda(doc, openPanel = false) {
           // Eruda needs a real body. Pop-out srcdoc documents can still be
           // parsing when their injected scripts finish loading.
           if (!doc.body || !win.eruda) return false;
+          await dexXSettingsBootstrap;
 
           // Every integration path shares one initialization promise. A
           // bundle can expose window.eruda before another loader has called
@@ -1006,7 +1039,7 @@ function installPenguinEruda(doc, openPanel = false) {
             }
           }
           if (!win.__n3xnEditPageLoader) {
-            win.__n3xnEditPageLoader = import("/xk/runtime/dexx-edit-page.js?v=4.9.39")
+            win.__n3xnEditPageLoader = import(new URL("xk/runtime/dexx-edit-page.js?v=4.9.39", N3XN_VENDOR_BASE).href)
               .then(({installEditPageTool}) => installEditPageTool(win, doc, () =>
                 loadN3xnMonaco(win, doc).then(base => new Promise((resolve, reject) =>
                   win.require(["vs/editor/editor.main"], () => resolve(base), reject)
