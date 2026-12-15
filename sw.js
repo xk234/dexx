@@ -683,6 +683,24 @@ const SHELL_URLS = [
   "./js/proxy-page-shell.js",
   "./js/proxy-page-shell-controller.js",
   "./js/cloak-presets.js",
+  "./xk/runtime/dexx-cursor.js",
+  "./xk/runtime/dexx-edit-page.js",
+  "./xk/runtime/dexx-edit-storage.js",
+  "./xk/runtime/dexx-edit-visual.js",
+  "./xk/runtime/dexx-eruda-appearance.js",
+  "./xk/runtime/dexx-f5-overlay.js",
+  "./xk/runtime/dexx-settings.js",
+  "./xk/runtime/dexx-webrtc.js",
+  "./xk/runtime/dexx-settings/app.js",
+  "./xk/runtime/dexx-settings/app.css",
+  "./xk/runtime/dexx-settings/modules/eruda-ui.js",
+  "./xk/runtime/dexx-settings/modules/f5-cursor.js",
+  "./xk/runtime/dexx-settings/modules/identity-keybinds.js",
+  "./xk/runtime/dexx-settings/modules/offline-monaco.js",
+  "./xk/runtime/dexx-settings/modules/proxy-info.js",
+  "./xk/runtime/dexx-settings/modules/site-data.js",
+  "./xk/runtime/dexx-settings/modules/theme.js",
+  "./xk/runtime/dexx-settings/modules/window.js",
   "./eruda/eruda.js",
   "./eruda/n3xn-eruda.css",
   "./vendor/fontawesome/css/all.min.css",
@@ -1874,6 +1892,29 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   dexxNetworkLog(event, "observed", { handler:"service-worker-dispatch" });
   const url = new URL(req.url);
+
+  // The advanced Eruda / DexX settings runtime is local-first. Its modules are
+  // prewarmed into SHELL during install and served cache-first so popouts keep
+  // their debugger and editor tools when offline.
+  if (url.origin === self.location.origin && url.pathname.startsWith("/xk/runtime/")) {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL);
+      const key = new URL(url.pathname, self.location.origin).href;
+      const hit = await cache.match(key);
+      if (hit) return hit;
+      try {
+        const response = await fetch(req);
+        if (response.ok) await cache.put(key, response.clone());
+        return response;
+      } catch (error) {
+        return new Response("DexX runtime module unavailable offline: " + url.pathname, {
+          status: 503,
+          headers: { "Content-Type": "text/plain; charset=utf-8", "X-N3XN-Offline-Miss": "1" }
+        });
+      }
+    })());
+    return;
+  }
 
   // Proxy requests are intercepted only when the path contains a recognized
   // encoded target (or uses an explicit legacy /proxy/ route).
